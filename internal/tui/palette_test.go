@@ -62,7 +62,7 @@ func TestPalette_noHistoryFeature(t *testing.T) {
 				panic("field " + t.Name() + "." + f.Name + " looks like a command-palette history feature, which 09-cli-and-tui.md explicitly excludes")
 			}
 			ft := f.Type
-			if ft.Kind() == reflect.Ptr || ft.Kind() == reflect.Slice {
+			if ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
 				ft = ft.Elem()
 			}
 			walk(ft)
