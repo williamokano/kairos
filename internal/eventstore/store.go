@@ -25,6 +25,11 @@ import (
 // stream's actual current sequence — the CAS lost.
 var ErrConflict = errors.New("eventstore: append conflict")
 
+// ErrClosed is returned by AppendIf once Close has been called — including
+// a call already in flight when Close starts, since a send on s.reqs
+// racing its close would otherwise panic.
+var ErrClosed = errors.New("eventstore: store is closed")
+
 // SystemStream is the stream_id L05's engine appends non-run-scoped facts
 // to (EngineStarted, EngineStopped, EngineReconciled, ProcessOrphanReaped)
 // — no new SQL table, reusing the events table. Both built-in projections
@@ -270,6 +275,7 @@ type store struct {
 
 	reqs       chan *appendReq
 	writerDone chan struct{}
+	closed     chan struct{}
 	cancel     context.CancelFunc
 
 	bus *bus
@@ -305,6 +311,7 @@ func Open(ctx context.Context, cfg Config) (Store, error) {
 		projs:      cfg.Projections,
 		reqs:       make(chan *appendReq, 256),
 		writerDone: make(chan struct{}),
+		closed:     make(chan struct{}),
 		bus:        newBus(),
 	}
 
@@ -333,8 +340,8 @@ func (s *store) Backup(ctx context.Context, destPath string) error {
 }
 
 func (s *store) Close() error {
+	close(s.closed)
 	s.cancel()
-	close(s.reqs)
 	<-s.writerDone
 	err1 := s.writerDB.Close()
 	err2 := s.readerDB.Close()

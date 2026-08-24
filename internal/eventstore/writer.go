@@ -40,12 +40,16 @@ func (s *store) AppendIf(ctx context.Context, streamID string, expectedSeq int, 
 	}
 	select {
 	case s.reqs <- req:
+	case <-s.closed:
+		return nil, ErrClosed
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 	select {
 	case res := <-req.reply:
 		return res.envelopes, res.err
+	case <-s.closed:
+		return nil, ErrClosed
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
