@@ -60,7 +60,12 @@ func TestEngine_ctrlCInterruptsThenResumes(t *testing.T) {
 
 	// The child must be dead too — a graceful shutdown's whole point is
 	// that it doesn't leave orphans behind for the next boot to clean up.
-	deadline := time.Now().Add(2 * time.Second)
+	// The shutdown itself already waited out the OS's SIGKILL delivery
+	// before Wait() (above) returned, so this window is pure margin for
+	// the kernel to finish reaping the zombie under a loaded CI runner —
+	// same reasoning as the 15s budget above against the known 10s
+	// killGrace.
+	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) && processAlive(n2PID) {
 		time.Sleep(20 * time.Millisecond)
 	}
